@@ -52,7 +52,7 @@ python scripts\setup_models.py --comfy D:\ComfyUI_windows_portable\ComfyUI --onl
 3. Üret. Her sahne bir fotoğrafa eşlenir (aynı kare art arda gelmez); dikey olmayanlar blur-pad ile 1080×1920 yapılır.
 4. Firmalar → her firmanın **aşaması** (Aday → Ulaşıldı → Örnek gönderildi → Müşteri / Kaybedildi). Genel Bakış'taki **Satış hunisi** kartı bunları sayar.
 
-Satış kiti: `sales/` — ulaşma şablonları, paketler + sözleşme taslağı, 4 haftalık plan, `portfolio.html` (paylaşılabilir portfolyo sayfası).
+Satış kiti: `sales/` — ulaşma şablonları, paketler + sözleşme taslağı, 4 haftalık plan, `portfolio.html` (paylaşılabilir portfolyo sayfası), `04-ticari-kullanim.md` (lisans + vergi kontrol listesi; Sistem Durumu → **Ticari kullanım** bunları denetler).
 
 ## v4 — Belgesel Kanalı (tam otomatik YouTube)
 Kendi YouTube kanal(lar)ında, sabit bir **sunucu karakterin** anlattığı belgesel bölümleri ve Shorts — konu seçiminden yayına kadar otomatik.

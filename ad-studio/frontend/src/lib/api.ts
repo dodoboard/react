@@ -174,7 +174,7 @@ export const api = {
 
   campaigns: (brandId?: number | null) => req<Campaign[]>("GET", qb("/api/campaigns", brandId)),
   campaign: (id: number) => req<Campaign>("GET", `/api/campaigns/${id}`),
-  createCampaign: (b: Record<string, unknown>) => req<Campaign>("POST", "/api/campaigns", b),
+  createCampaign: (b: Record<string, unknown>) => req<Campaign & { warnings?: string[] }>("POST", "/api/campaigns", b),
   renderCampaign: (id: number) => req<{ queued: number[] }>("POST", `/api/campaigns/${id}/render`),
   deleteCampaign: (id: number) => req("DELETE", `/api/campaigns/${id}`),
 

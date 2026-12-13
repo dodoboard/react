@@ -30,6 +30,10 @@ NODE_PACKS = [
 ]
 
 
+# Weights whose license forbids commercial use (FLUX.1 [dev] Non-Commercial License covers dev + Kontext dev).
+NONCOMMERCIAL = re.compile(r"flux1-dev|flux1-kontext-dev", re.I)
+
+
 class Check(BaseModel):
     id: str
     group: str
@@ -213,9 +217,47 @@ def check_youtube() -> list[Check]:
     ]
 
 
+def _model_files(text: str) -> list[str]:
+    return [f for f in re.findall(r'"([^"/\\]+\.(?:safetensors|ckpt|gguf))"', text) if NONCOMMERCIAL.search(f)]
+
+
+def noncommercial_workflows() -> dict[str, list[str]]:
+    """{role: [non-commercial model files]} for the workflows the AI image path would use."""
+    out: dict[str, list[str]] = {}
+    for role, name in active_workflows().items():
+        hits = sorted(set(_model_files((WORKFLOWS_DIR / f"{name}.json").read_text(encoding="utf-8"))))
+        if hits:
+            out[f"{role} ({name})"] = hits
+    return out
+
+
+async def check_commercial() -> list[Check]:
+    cfg = config.get()
+    g = "Ticari kullanım"
+    out = [Check(id="com_photos", group=g, label="Fotoğraf modu", status="ok",
+                 detail="Ollama + TTS + FFmpeg; lisans açısından müşteri işine uygun")]
+    if cfg.tts_provider == "chatterbox":
+        out.append(Check(id="com_tts", group=g, label="Ses: Chatterbox (MIT)", status="ok"))
+    elif cfg.elevenlabs_api_key:
+        try:
+            tier = str((await asyncio.wait_for(tts.elevenlabs_quota(), 10)).get("tier") or "").lower()
+            free = tier in ("", "free")
+            out.append(Check(id="com_tts", group=g, label="Ses: ElevenLabs planı", status="fail" if free else "ok",
+                             detail=tier or "bilinmiyor",
+                             fix="Ücretsiz planda ticari kullanım hakkı yok; Starter veya üstüne geçin" if free else ""))
+        except Exception as e:
+            out.append(Check(id="com_tts", group=g, label="Ses: ElevenLabs planı", status="warn", detail=str(e)[:120]))
+    nc = noncommercial_workflows()
+    out.append(Check(id="com_ai", group=g, label="AI görüntü modelleri", status="warn" if nc else "ok",
+                     detail="; ".join(f"{k}: {', '.join(v)}" for k, v in nc.items()) or "Ticari kullanıma uygun",
+                     fix="FLUX.1 [dev] ağırlıkları ticari olmayan lisanslı: müşteri işinde fotoğraf modunu "
+                         "veya Ayarlar → görsel workflow: sdxl_t2i kullanın" if nc else ""))
+    return out
+
+
 @router.get("")
 async def run(deep: bool = False) -> dict:
-    groups = await asyncio.gather(check_ffmpeg(), check_ollama(deep), check_comfy(), check_tts())
+    groups = await asyncio.gather(check_ffmpeg(), check_ollama(deep), check_comfy(), check_tts(), check_commercial())
     checks = [c for g in groups for c in g] + check_youtube()
     worst = "fail" if any(c.status == "fail" for c in checks) else "warn" if any(c.status == "warn" for c in checks) else "ok"
     return {"status": worst, "dry_run": boot.dry_run, "checks": [c.model_dump() for c in checks]}

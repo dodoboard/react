@@ -80,7 +80,7 @@ export default function Studio() {
 
   const create = useMutation({
     mutationFn: () => api.createCampaign({ ...f, style_id: undefined }),
-    onSuccess: (c) => { toast.success("Kampanya başlatıldı", { description: `${c.total} varyant üretim hattında` }); nav(`/campaigns/${c.id}`); },
+    onSuccess: (c) => { toast.success("Kampanya başlatıldı", { description: `${c.total} varyant üretim hattında` }); c.warnings?.forEach((w) => toast.warning("Lisans uyarısı", { description: w, duration: 15000 })); nav(`/campaigns/${c.id}`); },
     onError: (e: Error) => toast.error(e.message),
   });
 

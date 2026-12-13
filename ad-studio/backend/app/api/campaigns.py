@@ -80,7 +80,21 @@ def get_campaign(cid: int) -> dict:
 
 @router.post("/campaigns")
 def create_campaign(body: CampaignIn) -> dict:
-    return get_campaign(create_campaign_service(body))
+    c = get_campaign(create_campaign_service(body))
+    return c | {"warnings": license_warnings(c)}
+
+
+def license_warnings(c: dict) -> list[str]:
+    """Client work on the AI image path with non-commercial weights → warn (not block: may be a portfolio test)."""
+    if c.get("media_source") != "ai" or not c.get("brand_id"):
+        return []
+    from .doctor import noncommercial_workflows
+    with session() as s:
+        b = s.get(Brand, c["brand_id"])
+        if not b or b.stage != "client":
+            return []
+    return [f"{k}: {', '.join(v)} ticari olmayan lisanslı. Müşteri işinde fotoğraf modunu veya sdxl_t2i kullanın."
+            for k, v in noncommercial_workflows().items()]
 
 
 def create_campaign_service(body: CampaignIn, autopilot_id: int | None = None) -> int:
