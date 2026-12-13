@@ -7,7 +7,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { VideoCard, VideoModal } from "@/components/VideoCard";
 import { Button, PageHeader, Skeleton } from "@/components/ui";
 import { useBrand } from "@/lib/brand";
-import { api } from "@/lib/api";
+import { api, type Stage, STAGES } from "@/lib/api";
 import { ANGLES, cn, money, num } from "@/lib/utils";
 
 function Kpi({ icon, label, value, sub, tone, i }: { icon: ReactNode; label: string; value: string; sub?: string; tone: string; i: number }) {
@@ -98,6 +98,23 @@ export default function Dashboard() {
           )}
         </div>
       </div>
+
+      {s && !brandId && (
+        <div className="card mt-6 p-5">
+          <div className="mb-4 flex items-end justify-between">
+            <div><h3 className="font-display font-bold">Satış hunisi</h3><p className="text-xs text-muted">Yerel işletmeler · hedef: haftada 30 ulaşma → 5 örnek → 1 müşteri</p></div>
+            <Link to="/brands" className="text-sm font-medium text-brand">Firmalar</Link>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {(Object.keys(STAGES) as Stage[]).map((k, i) => (
+              <div key={k} className={cn("rounded-xl p-3", k === "client" ? "bg-emerald-500/10" : k === "lost" ? "bg-rose-500/10" : "bg-elev/50")}>
+                <div className="font-display text-2xl font-extrabold">{s.funnel?.[k] ?? 0}</div>
+                <div className="text-[11px] uppercase tracking-wider text-muted">{i + 1}. {STAGES[k]}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {upcoming && upcoming.length > 0 && !brandId && (
         <div className="card mt-6 p-5">

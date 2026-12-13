@@ -37,6 +37,7 @@ class Scene(BaseModel):
         default="lifestyle", description="product_hero: ürün tek başına kahraman çekim; product_in_use: ürün kullanılırken; "
                                          "detail: ürün yakın plan detay; lifestyle: ürünsüz atmosfer; presenter: kameraya konuşan kişi")
     product_ref: int = Field(default=0, ge=0, description="Bu sahnede gösterilen ürünün sırası (çok ürünlü videolarda)")
+    media_ref: int = Field(default=0, ge=0, description="Fotoğraf modunda bu sahnede kullanılacak fotoğrafın/videonun numarası")
 
 
 class AdScript(BaseModel):
@@ -183,17 +184,27 @@ def script_text(s: AdScript) -> str:
     return " ".join([s.hook, *(x.voiceover + " " + x.on_screen_text for x in s.scenes), s.cta, s.caption, s.title])
 
 
+def media_block(media: list[str]) -> str:
+    listing = "\n".join(f"[{i}] {d}" for i, d in enumerate(media))
+    return ("GÖRÜNTÜLER (işletmenin kendi fotoğraf/videoları — yalnızca bunlar kullanılacak):\n" + listing +
+            "\nHer sahnenin media_ref alanına o sahnede gösterilecek görüntünün numarasını yaz; seslendirme o görüntüde "
+            "gerçekten görünen şeyi anlatsın. Mümkünse her sahnede farklı görüntü kullan, en çarpıcı olanı ilk sahneye koy. "
+            "visual_prompt alanına görüntünün tarifini kopyala.")
+
+
 async def generate(products: list[Product], campaign: Campaign, angle: str, avoid_hooks: list[str],
                    fixed_hook: str = "", winners: list[str] | None = None,
-                   style: BrandStyle | None = None) -> tuple[AdScript, list[str]]:
+                   style: BrandStyle | None = None, media: list[str] | None = None) -> tuple[AdScript, list[str]]:
     """Returns script + remaining brand-rule violations (after one corrective retry)."""
     prompt = build_prompt(products, campaign, angle_desc(angle), avoid_hooks, fixed_hook, winners, style)
+    if media:
+        prompt += "\n" + media_block(media)
     banned = style.banned if style else []
     bad: list[str] = []
     s: AdScript | None = None
     for attempt in range(3):
         try:
-            s = normalize(await ollama.chat_json(SYSTEM, prompt, AdScript), campaign, len(products))
+            s = normalize(await ollama.chat_json(SYSTEM, prompt, AdScript), campaign, len(products), len(media or []))
         except ValueError:
             if attempt == 2:
                 raise
@@ -245,9 +256,11 @@ def select(angles: list[str], scored: list[tuple[str, str, float]]) -> list[tupl
     return out
 
 
-def normalize(s: AdScript, campaign: Campaign, n_products: int = 1) -> AdScript:
+def normalize(s: AdScript, campaign: Campaign, n_products: int = 1, n_media: int = 0) -> AdScript:
     if not s.scenes:
         raise ValueError("Senaryo sahne içermiyor")
+    if n_media:
+        assign_media(s, n_media)
     if campaign.kind == "collection" and n_products > 1:
         if len(s.scenes) < n_products:
             raise ValueError(f"{n_products} ürün için {len(s.scenes)} sahne döndü")
@@ -285,7 +298,19 @@ def stub_tournament(angles: list[str], seed: int) -> list[tuple[str, str, float]
     return select(angles, scored)
 
 
-def stub(products: list[Product] | Product, campaign: Campaign, angle: str, idx: int, fixed_hook: str = "") -> AdScript:
+def assign_media(s: AdScript, n_media: int) -> None:
+    """Keep refs in range and avoid showing the same shot twice in a row when there are enough shots."""
+    used: list[int] = []
+    for sc in s.scenes:
+        r = sc.media_ref if 0 <= sc.media_ref < n_media else len(used) % n_media
+        if used and r == used[-1] and n_media > 1:
+            r = next((k for k in range(n_media) if k not in used), (r + 1) % n_media)
+        sc.media_ref = r
+        used.append(r)
+
+
+def stub(products: list[Product] | Product, campaign: Campaign, angle: str, idx: int, fixed_hook: str = "",
+         media: list[str] | None = None) -> AdScript:
     products = products if isinstance(products, list) else [products]
     multi = campaign.kind == "collection" and len(products) > 1
     shots = ["product_hero", "lifestyle", "product_in_use", "detail"]
@@ -305,7 +330,11 @@ def stub(products: list[Product] | Product, campaign: Campaign, angle: str, idx:
     s = AdScript(hook=hook, scenes=scenes, cta=config.get().cta_default.replace("👆", "").strip(),
                  caption=f"{products[0].name}{' ve daha fazlası' if multi else ''} hakkında bilmen gereken her şey ✨",
                  hashtags=["keşfet", "fırsat", "alışveriş"], title=f"{products[0].name} | {angle}")
-    return normalize(s, campaign, len(products))
+    if media:
+        for i, sc in enumerate(s.scenes):
+            sc.media_ref = i % len(media)
+            sc.visual_prompt = media[sc.media_ref]
+    return normalize(s, campaign, len(products), len(media or []))
 
 
 def full_caption(s: AdScript, style: BrandStyle | None = None) -> str:

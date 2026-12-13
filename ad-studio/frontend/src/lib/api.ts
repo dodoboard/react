@@ -11,7 +11,7 @@ export interface Brand {
   voice_id: string; tone: string; audience: string; guidelines: string; banned_words: string; must_say: string; cta: string;
   ad_disclosure: string; hashtag: string; website: string; contact_name: string; contact_email: string; monthly_fee: number;
   per_video_fee: number; currency: string; active: boolean; products: number; campaigns: number; videos: number;
-  pending_approval: number; fees_month: number; affiliate_total: number; cost_total: number;
+  pending_approval: number; fees_month: number; affiliate_total: number; cost_total: number; stage: Stage;
 }
 export interface Charge { id: number; brand_id: number; period: string; kind: string; quantity: number; amount: number; paid: boolean; paid_at: string | null; note: string }
 export type I2V = "off" | "hook" | "all";
@@ -79,7 +79,7 @@ export interface Summary {
     views: number; avg_retention: number | null; rpm: number | null };
   series: { day: string; revenue: number; cost: number; videos: number; views: number }[];
   hook_retention: { id: number; hook: string; retention: number; score: number | null }[];
-  fees: { month: number; total: number; unpaid: number }; profit: number;
+  fees: { month: number; total: number; unpaid: number }; profit: number; funnel: Record<Stage, number>;
   by_brand: { id: number; name: string; color: string; videos: number; affiliate: number; fees: number; cost: number; profit: number }[];
   top_videos: { id: number; hook: string; label: string; angle: string; thumb: string | null; retention: number | null; revenue: number; clicks: number; conversions: number; views: number }[];
   angles: { angle: string; avg: number; videos: number }[];
@@ -122,6 +122,10 @@ export interface Topic { id: number; channel_id: number; title: string; angle: s
 
 export interface DoctorCheck { id: string; group: string; label: string; status: "ok" | "warn" | "fail" | "skip"; detail: string; fix: string }
 export interface SmokeResult { steps: { name: string; ok: boolean; seconds: number; detail: string }[]; video_url: string | null; image_url: string | null }
+
+export interface ProductMediaItem { id: number; product_id: number; kind: "image" | "video"; note: string; desc: string; url: string; position: number }
+export const STAGES = { lead: "Aday", contacted: "Ulaşıldı", sample_sent: "Örnek gönderildi", client: "Müşteri", lost: "Kaybedildi" } as const;
+export type Stage = keyof typeof STAGES;
 
 const qb = (url: string, brandId?: number | null) =>
   brandId ? `${url}${url.includes("?") ? "&" : "?"}brand_id=${brandId}` : url;
@@ -237,6 +241,10 @@ export const api = {
   upcoming: () => req<Episode[]>("GET", "/api/docu/upcoming"),
   doctor: (deep = false) => req<{ status: string; dry_run: boolean; checks: DoctorCheck[] }>("GET", `/api/doctor?deep=${deep}`),
   smoke: () => req<SmokeResult>("POST", "/api/doctor/smoke"),
+  productMedia: (pid: number) => req<ProductMediaItem[]>("GET", `/api/products/${pid}/media`),
+  uploadProductMedia: (pid: number, files: File[]) => { const fd = new FormData(); files.forEach((f) => fd.append("files", f)); return req<ProductMediaItem[]>("POST", `/api/products/${pid}/media`, fd); },
+  patchProductMedia: (id: number, b: { note?: string; position?: number }) => req<ProductMediaItem>("PATCH", `/api/products/media/${id}`, b),
+  deleteProductMedia: (id: number) => req("DELETE", `/api/products/media/${id}`),
   rules: () => req<Rule[]>("GET", "/api/autopilot"),
   saveRule: (r: Partial<Rule>) => r.id ? req<Rule>("PUT", `/api/autopilot/${r.id}`, r) : req<Rule>("POST", "/api/autopilot", r),
   deleteRule: (id: number) => req("DELETE", `/api/autopilot/${id}`),

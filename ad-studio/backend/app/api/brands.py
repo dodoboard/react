@@ -24,6 +24,7 @@ APPROVAL = {"draft": "Taslak", "sent": "Onaya gönderildi", "approved": "Onaylan
 
 class BrandIn(BaseModel):
     name: str
+    stage: str = "lead"
     primary_color: str = "#8B5CF6"
     accent_color: str = "#FFD400"
     font_file: str = ""

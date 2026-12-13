@@ -6,6 +6,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { FormatPicker, FORMATS, I2VPicker } from "@/components/AvatarPicker";
 import { BrandMark } from "@/components/BrandSwitcher";
+import MediaLibrary from "@/components/MediaLibrary";
 import { Button, Field, PageHeader, Pill, Segmented, Toggle } from "@/components/ui";
 import { useBrand } from "@/lib/brand";
 import { api, type Format, type I2V } from "@/lib/api";
@@ -53,7 +54,7 @@ export default function Studio() {
     product_id: Number(params.get("product")) || 0, product_ids: [] as number[], kind: "single" as "single" | "collection",
     collection_type: "top_list", brand_id: (Number(params.get("brand")) || brandId || null) as number | null, name: "", language: "tr", tone: "enerjik", audience: "", angle_notes: "",
     visual_style: STYLES[0].desc, style_id: STYLES[0].id, voice_id: "", variants: 4, scenes: 4, i2v_mode: "off" as I2V,
-    format: "broll" as Format, avatar: "", music: "",
+    format: "broll" as Format, avatar: "", music: "", media_source: "photos" as "photos" | "ai",
     target_platform: "tiktok", angles: [] as string[], auto_render: true,
   });
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -217,8 +218,16 @@ export default function Studio() {
                       ))}
                     </div>
                   </div>
-                  <FormatPicker format={f.format} avatar={f.avatar} onChange={(format, avatar) => setF({ ...f, format, avatar })} />
-                  <I2VPicker value={f.i2v_mode} onChange={(v) => setF({ ...f, i2v_mode: v })} />
+                  <div>
+                    <span className="label">Görüntü kaynağı</span>
+                    <Segmented value={f.media_source} onChange={(v) => setF({ ...f, media_source: v })}
+                      options={[{ id: "photos", label: "İşletmenin fotoğrafları (önerilen)" }, { id: "ai", label: "AI ile üret (ComfyUI)" }]} />
+                  </div>
+                  {f.media_source === "photos" && (f.kind === "collection" ? f.product_ids : [f.product_id]).filter(Boolean).map((pid) => (
+                    <div key={pid}><span className="label">{products?.find((x) => x.id === pid)?.name} · fotoğraflar</span><MediaLibrary productId={pid} /></div>
+                  ))}
+                  {f.media_source === "ai" && <FormatPicker format={f.format} avatar={f.avatar} onChange={(format, avatar) => setF({ ...f, format, avatar })} />}
+                  {f.media_source === "ai" && <I2VPicker value={f.i2v_mode} onChange={(v) => setF({ ...f, i2v_mode: v })} />}
                   <div>
                     <span className="label">Ses ({cfg?.tts_provider === "chatterbox" ? "Lokal Chatterbox" : "ElevenLabs"})</span>
                     <div className="grid max-h-64 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">

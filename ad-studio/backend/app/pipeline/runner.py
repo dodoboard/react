@@ -14,7 +14,7 @@ from ..config import boot, config, paths
 from ..events import broker
 from ..models import ACTIVE, Campaign, CampaignProduct, Product, Video, VideoStatus, now, session
 from ..providers import comfy, ollama, tts
-from . import brandkit, graphics, luts, speech, insights, product as product_mod, script as script_mod, subtitles, timeline as tl_mod, visuals
+from . import brandkit, graphics, luts, photos, speech, insights, product as product_mod, script as script_mod, subtitles, timeline as tl_mod, visuals
 from .compose import Effects, Overlay, Segment, compose
 from .gpu import gpu_lock
 
@@ -225,11 +225,18 @@ class Runner:
             others = [x.hook for x in s.query(Video).filter(Video.campaign_id == c.id, Video.id != vid).all() if x.hook]
         prods = campaign_products(c)
         style = brandkit.resolve(c)
+        media: list[str] | None = None
+        if c.media_source == "photos":
+            await self._progress(vid, "script", 0.1, "Fotoğraflar inceleniyor")
+            media = await photos.describe_all(photos.library([p.id for p in prods])) or None
+            if not media:
+                raise ValueError("Fotoğraf modu için ürüne fotoğraf/video yükleyin")
         bad: list[str] = []
         if boot.dry_run:
-            sc = script_mod.stub(prods, c, v.angle, v.variant_index, v.hook)
+            sc = script_mod.stub(prods, c, v.angle, v.variant_index, v.hook, media)
         else:
-            sc, bad = await script_mod.generate(prods, c, v.angle, others[-6:], v.hook, insights.winning_hooks(5, c.id), style)
+            sc, bad = await script_mod.generate(prods, c, v.angle, others[-6:], v.hook, insights.winning_hooks(5, c.id), style,
+                                                media)
         update(vid, script_json=sc.model_dump_json(), hook=sc.hook, caption=script_mod.full_caption(sc, style),
                progress=PROGRESS["script"][1],
                step=f"Uyarı: yasaklı kelime ({', '.join(bad)}) — senaryoyu düzenleyin" if bad else "Senaryo hazır")
@@ -260,6 +267,12 @@ class Runner:
             for f in out.glob(pat):
                 f.unlink()
         prods = campaign_products(c)
+        if c.media_source == "photos":  # the business's own footage: no ComfyUI, works while it is down
+            await self._progress(vid, "visuals", 0.2, "İşletme fotoğrafları hazırlanıyor")
+            items = photos.library([p.id for p in prods])
+            media = await photos.scene_media([s.media_ref for s in sc.scenes], items, out)
+            (out / "media.json").write_text(json.dumps([m.name if m.parent == out else str(m) for m in media]))
+            return
         cuts: list[Path | None] = [None] * len(prods)
         used = {s.product_ref for s in sc.scenes if s.shot in script_mod.PRODUCT_SHOTS}
         if config.get().product_mode != "off" and used:
@@ -297,7 +310,7 @@ class Runner:
         style = brandkit.resolve(c)
         prods = campaign_products(c) or [p]
         multi = c.kind == "collection" and len(prods) > 1
-        stills = [f for f in scene_media if f.suffix == ".png"]
+        stills = [f for f in scene_media if f.suffix.lower() in (".png", ".jpg", ".jpeg")]
         token = graphics.FONT_OVERRIDE.set(style.font_path)
         try:
             if multi:
@@ -340,7 +353,7 @@ class Runner:
         await self._progress(vid, "compose", 0.15, "FFmpeg montaj")
         final = out / f"adforge_{vid}.mp4"
         await compose(segs, out / "voice.mp3", ass, final, out, pick_music(c.music), cfg.music_volume, fx)
-        first = scene_media[0] if scene_media[0].suffix == ".png" else (stills[0] if stills else card)
+        first = scene_media[0] if scene_media[0].suffix.lower() in (".png", ".jpg", ".jpeg") else (stills[0] if stills else card)
         thumb = graphics.thumbnail(out / "thumb.jpg", first, sc.hook)
         links = [(x, tracking_url(x, product_subid(v.subid, x, multi))) for x in prods]
         link_txt = "\n".join(f"{x.name}: {u}" if multi else u for x, u in links if u)

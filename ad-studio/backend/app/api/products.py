@@ -11,8 +11,8 @@ from fastapi import APIRouter, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from ..config import boot, paths
-from ..models import Campaign, Product, session
-from ..pipeline import product as product_mod
+from ..models import Campaign, Product, ProductMedia, session
+from ..pipeline import photos, product as product_mod
 from ..providers import ollama
 
 router = APIRouter(prefix="/api/products", tags=["products"])
@@ -113,6 +113,66 @@ async def make_cutout(pid: int) -> dict:
         raise HTTPException(422, f"Kesim başarısız: {e}") from e
     with session() as s:
         return out(s.get(Product, pid))
+
+
+def media_out(m: ProductMedia) -> dict:
+    return m.model_dump() | {"url": paths.url(m.path)}
+
+
+@router.get("/{pid}/media")
+def list_media(pid: int) -> list[dict]:
+    return [media_out(m) for m in photos.library([pid])]
+
+
+@router.post("/{pid}/media")
+async def upload_media(pid: int, files: list[UploadFile]) -> list[dict]:
+    """The business's own photos and short clips (JPG/PNG/WEBP, MP4/MOV) — used by photo-mode ads."""
+    with session() as s:
+        s.get(Product, pid) or _404()
+        start = s.query(ProductMedia).filter(ProductMedia.product_id == pid).count()
+        out = []
+        for i, f in enumerate(files):
+            kind = photos.kind_of(f.filename or "")
+            if not kind:
+                raise HTTPException(400, f"Desteklenmeyen dosya: {f.filename}")
+            dst = paths.products / "media" / str(pid) / f"{uuid.uuid4().hex[:10]}{Path(f.filename).suffix.lower()}"
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(await f.read())
+            m = ProductMedia(product_id=pid, path=str(dst), kind=kind, note=Path(f.filename).stem[:80], position=start + i)
+            s.add(m)
+            s.commit()
+            s.refresh(m)
+            out.append(media_out(m))
+        return out
+
+
+class MediaPatch(BaseModel):
+    note: str | None = None
+    position: int | None = None
+
+
+@router.patch("/media/{mid}")
+def patch_media(mid: int, body: MediaPatch) -> dict:
+    with session() as s:
+        m = s.get(ProductMedia, mid) or _404()
+        if body.note is not None:
+            m.note, m.desc = body.note, ""  # re-describe with the new hint
+        if body.position is not None:
+            m.position = body.position
+        s.add(m)
+        s.commit()
+        s.refresh(m)
+        return media_out(m)
+
+
+@router.delete("/media/{mid}")
+def delete_media(mid: int) -> dict:
+    with session() as s:
+        m = s.get(ProductMedia, mid) or _404()
+        Path(m.path).unlink(missing_ok=True)
+        s.delete(m)
+        s.commit()
+    return {"ok": True}
 
 
 class AutofillIn(BaseModel):

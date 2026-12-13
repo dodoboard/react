@@ -117,7 +117,11 @@ async def check_ollama(deep: bool) -> list[Check]:
                       fix="Ollama'yı başlatın: ollama serve")]
     names = [m["name"] for m in models]
     ready = any(n == cfg.ollama_model or n.split(":")[0] == cfg.ollama_model for n in names)
+    vision_ok = any(n == cfg.vision_model or n.split(":")[0] == cfg.vision_model.split(":")[0] for n in names)
     out = [Check(id="ollama", group="LLM", label="Ollama sunucusu", status="ok", detail=f"{len(names)} model"),
+           Check(id="vision", group="LLM", label=f"Fotoğraf tanıma: {cfg.vision_model}", status="ok" if vision_ok else "warn",
+                 detail="Fotoğraf modu ComfyUI gerektirmez" if vision_ok else "yoksa dosya adı/not kullanılır",
+                 fix="" if vision_ok else f"ollama pull {cfg.vision_model}"),
            Check(id="ollama_model", group="LLM", label=f"Model: {cfg.ollama_model}", status="ok" if ready else "fail",
                  detail="yüklü" if ready else "bulunamadı", fix="" if ready else f"ollama pull {cfg.ollama_model}")]
     if deep and ready:

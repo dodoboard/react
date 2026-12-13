@@ -6,7 +6,7 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { BrandMark } from "@/components/BrandSwitcher";
 import { Button, Empty, Field, Modal, PageHeader, Pill, Segmented, Skeleton, Toggle } from "@/components/ui";
-import { api, type Brand } from "@/lib/api";
+import { api, type Brand, STAGES } from "@/lib/api";
 import { money } from "@/lib/utils";
 
 const BLANK: Partial<Brand> = { name: "", primary_color: "#8B5CF6", accent_color: "#FFD400", tone: "", audience: "", guidelines: "",
@@ -127,7 +127,8 @@ export default function Brands() {
               <div className="h-20" style={{ background: `linear-gradient(120deg, ${b.primary_color}, ${b.accent_color})` }} />
               <div className="-mt-8 px-5 pb-5">
                 <div className="rounded-2xl border-4 border-panel" style={{ width: 64 }}><BrandMark b={{ name: b.name, logo_url: b.logo_url, color: b.primary_color }} size={56} /></div>
-                <div className="mt-3 flex items-center gap-2"><h3 className="truncate font-display text-lg font-bold">{b.name}</h3>{!b.active && <Pill>Pasif</Pill>}</div>
+                <div className="mt-3 flex items-center gap-2"><h3 className="truncate font-display text-lg font-bold">{b.name}</h3>{!b.active && <Pill>Pasif</Pill>}
+                  <Pill className={b.stage === "client" ? "text-emerald-500" : b.stage === "lost" ? "text-rose-400" : "text-sky-500"}>{STAGES[b.stage ?? "lead"]}</Pill></div>
                 <p className="truncate text-xs text-muted">{b.contact_name || b.website || "—"}</p>
                 <div className="mt-4 grid grid-cols-3 gap-2 text-center">
                   {[["Ürün", b.products], ["Video", b.videos], ["Onay", b.pending_approval]].map(([k, v]) => (

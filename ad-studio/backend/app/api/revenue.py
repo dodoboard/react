@@ -253,6 +253,8 @@ def summary(days: int = 30, brand_id: int | None = None) -> dict:
         "fees": {"month": round(fees_month, 2), "total": round(fees_total, 2), "unpaid": round(fees_unpaid, 2)},
         "profit": round(total_rev + fees_total - total_cost, 2),
         "by_brand": brand_rows(brands, all_vids, all_revs),
+        "funnel": {st: sum(1 for b in brands.values() if (b.stage or "lead") == st)
+                   for st in ("lead", "contacted", "sample_sent", "client", "lost")},
         "series": [{"day": d.isoformat(), **{k: round(x, 2) if isinstance(x, float) else x for k, x in val.items()}}
                    for d, val in series.items()],
         "top_videos": [{"id": vid, "hook": vmap[vid].hook, "label": vmap[vid].ab_label, "angle": vmap[vid].angle,

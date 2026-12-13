@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { BrandMark } from "@/components/BrandSwitcher";
 import { VideoCard, VideoModal } from "@/components/VideoCard";
 import { Button, Empty, Field, Modal, Pill, Segmented } from "@/components/ui";
-import { api, type Approval } from "@/lib/api";
+import { api, type Approval, type Stage, STAGES } from "@/lib/api";
 import { cn, money, num } from "@/lib/utils";
 import { BrandForm, BrandPreview } from "./Brands";
 
@@ -42,6 +42,7 @@ export default function BrandDetail() {
   const { data: charges } = useQuery({ queryKey: ["charges", id], queryFn: () => api.charges(id) });
   const inv = () => ["brand", "brands", "summary", "charges", "videos"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
 
+  const stage = useMutation({ mutationFn: (st: Stage) => api.saveBrand({ ...b!, stage: st }), onSuccess: () => { inv(); toast.success("Aşama güncellendi"); } });
   const approve = useMutation({
     mutationFn: async (a: Approval) => { await Promise.all(sel.map((v) => api.patchVideo(v, { approval: a }))); },
     onSuccess: () => { inv(); setSel([]); toast.success("Onay durumu güncellendi"); },
@@ -73,6 +74,9 @@ export default function BrandDetail() {
           <div className="flex flex-wrap gap-2">
             <Link to={`/studio?brand=${b.id}`}><Button variant="primary" icon={<Sparkles className="h-4 w-4" />}>Kampanya üret</Button></Link>
             <a href={`/api/brands/${b.id}/report?period=${period}`}><Button icon={<FileText className="h-4 w-4" />}>Aylık rapor</Button></a>
+            <select className="input w-auto" value={b.stage} onChange={(e) => stage.mutate(e.target.value as Stage)} title="Satış aşaması">
+              {(Object.keys(STAGES) as Stage[]).map((k) => <option key={k} value={k}>{STAGES[k]}</option>)}
+            </select>
             <Button icon={<Pencil className="h-4 w-4" />} onClick={() => setEdit(true)}>Düzenle</Button>
           </div>
         </div>

@@ -43,6 +43,17 @@ python scripts\setup_models.py --comfy D:\ComfyUI_windows_portable\ComfyUI --onl
 ```
 `models.json` içindeki bazı yollar ("verify") upstream'de değişebilir; Sistem Durumu, ComfyUI'ın gördüğü dosya adlarıyla workflow'u karşılaştırıp neyin eksik olduğunu söyler. Hugging Face'te giriş gerektiren dosyalar için `HF_TOKEN` ortam değişkenini ayarlayın.
 
+## v6 — Gerçek fotoğraftan reklam (yerel işletme hizmeti, ComfyUI gerekmez)
+
+İşletmenin kendi fotoğraf/videolarından reklam: **Ollama + ElevenLabs + FFmpeg** yeter, ComfyUI kapalıyken de çalışır.
+
+1. `ollama pull gemma3:12b` (görsel betimleme; Ayarlar → `vision_model`). Yoksa dosya adı + not kullanılır.
+2. Stüdyo → ürünü seç → adım 3 **Görüntü kaynağı: İşletmenin fotoğrafları** → açılan **medya kütüphanesi**ne 4–12 fotoğraf / kısa video sürükle; istersen her birine not yaz ("vitrin", "fıstıklı cheesecake 180 TL").
+3. Üret. Her sahne bir fotoğrafa eşlenir (aynı kare art arda gelmez); dikey olmayanlar blur-pad ile 1080×1920 yapılır.
+4. Firmalar → her firmanın **aşaması** (Aday → Ulaşıldı → Örnek gönderildi → Müşteri / Kaybedildi). Genel Bakış'taki **Satış hunisi** kartı bunları sayar.
+
+Satış kiti: `sales/` — ulaşma şablonları, paketler + sözleşme taslağı, 4 haftalık plan, `portfolio.html` (paylaşılabilir portfolyo sayfası).
+
 ## v4 — Belgesel Kanalı (tam otomatik YouTube)
 Kendi YouTube kanal(lar)ında, sabit bir **sunucu karakterin** anlattığı belgesel bölümleri ve Shorts — konu seçiminden yayına kadar otomatik.
 

@@ -38,6 +38,7 @@ class CampaignIn(BaseModel):
     i2v_mode: str = "off"
     format: str = "broll"
     avatar: str = ""
+    media_source: str = "ai"
     music: str = ""
     target_platform: str = "tiktok"
     angles: list[str] = []
@@ -85,6 +86,12 @@ def create_campaign(body: CampaignIn) -> dict:
 def create_campaign_service(body: CampaignIn, autopilot_id: int | None = None) -> int:
     if body.format not in ("broll", "avatar_hook", "avatar_full"):
         raise HTTPException(422, "Geçersiz format")
+    if body.media_source not in ("ai", "photos"):
+        raise HTTPException(422, "Geçersiz görsel kaynağı")
+    if body.media_source == "photos":
+        from ..pipeline import photos
+        if not photos.library(list(dict.fromkeys(body.product_ids or [body.product_id]))):
+            raise HTTPException(422, "Fotoğraf modu için önce ürüne fotoğraf/video yükleyin")
     if body.format != "broll" and not body.avatar:
         raise HTTPException(422, "Avatar formatı için persona seçin")
     ids_in = list(dict.fromkeys(body.product_ids or [body.product_id]))

@@ -39,6 +39,7 @@ class RuntimeConfig(BaseModel):
     kontext_workflow: str = "kontext_product"
     avatar_workflow: str = "infinitetalk"
     image_steps: int = 20
+    vision_model: str = "gemma3:12b"  # Ollama vision model for describing the business's photos
     realism: bool = True  # cinematography recipes + realism negatives
     realism_lora: str = ""  # e.g. a Flux realism LoRA in models/loras; enables flux_realism_lora
     realism_lora_strength: float = 0.7

@@ -32,6 +32,7 @@ ACTIVE = {VideoStatus.queued, VideoStatus.scripting, VideoStatus.visuals, VideoS
 class Brand(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str
+    stage: str = "lead"  # sales funnel: lead | contacted | sample_sent | client | lost
     logo_path: str | None = None
     primary_color: str = "#8B5CF6"
     accent_color: str = "#FFD400"
@@ -94,6 +95,7 @@ class Campaign(SQLModel, table=True):
     autopilot_id: int | None = None
     music: str = ""  # filename in data/music, "" = random, "none" = off
     target_platform: str = "tiktok"
+    media_source: str = "ai"  # ai (ComfyUI) | photos (the business's own photos/videos, no ComfyUI)
     created_at: NaiveDatetime = Field(default_factory=now)
 
 
@@ -144,6 +146,18 @@ class RevenueEntry(SQLModel, table=True):
     conversions: int = 0
     views: int = 0
     note: str = ""
+
+
+class ProductMedia(SQLModel, table=True):
+    """The business's own photos / short clips — real footage, no generation needed."""
+    id: int | None = Field(default=None, primary_key=True)
+    product_id: int = Field(foreign_key="product.id", index=True)
+    path: str
+    kind: str = "image"  # image | video
+    note: str = ""  # user's hint ("vitrin", "latte art")
+    desc: str = ""  # vision model description (cached)
+    position: int = 0
+    created_at: NaiveDatetime = Field(default_factory=now)
 
 
 class CampaignProduct(SQLModel, table=True):
