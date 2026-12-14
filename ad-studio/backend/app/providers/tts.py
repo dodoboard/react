@@ -188,6 +188,43 @@ async def chatterbox(text: str, out: Path, lang: str, voice: str | None = None, 
     return TTSResult(out, words, dur)
 
 
+# ---------- TTS app already running on the machine (local_tts bridge) ----------
+def chunk_text(text: str, limit: int) -> list[str]:
+    import re
+    sents = [x for x in re.split(r"(?<=[.!?…])\s+", text.strip()) if x]
+    out: list[str] = []
+    for s in sents:
+        if out and len(out[-1]) + 1 + len(s) <= limit:
+            out[-1] += " " + s
+        else:
+            out.append(s)
+    return out or [text]
+
+
+async def local_http(text: str, out: Path, lang: str, voice: str | None = None) -> TTSResult:
+    from . import local_tts
+    cfg = config.get()
+    v = voice or cfg.local_tts_voice
+    parts = chunk_text(text, max(80, cfg.local_tts_max_chars))
+    srcs = []
+    for i, t in enumerate(parts):
+        f = out.with_name(f"{out.stem}_part{i}.src")
+        try:
+            f.write_bytes(await local_tts.synth_bytes(t, v, lang))
+        except local_tts.LocalTTSError as e:
+            raise TTSError(f"Ses uygulaması: {e}") from e
+        srcs.append(f)
+    args: list[str] = []
+    for f in srcs:
+        args += ["-i", str(f)]
+    filt = "".join(f"[{i}:a]" for i in range(len(srcs))) + f"concat=n={len(srcs)}:v=0:a=1[a]"
+    await run_ffmpeg(args + ["-filter_complex", filt, "-map", "[a]", "-ar", "44100", "-b:a", "192k", str(out)])
+    for f in srcs:
+        f.unlink(missing_ok=True)
+    dur = await probe_duration(out)
+    return TTSResult(out, await align_or_estimate(out, text, dur, lang), dur)
+
+
 # ---------- stub ----------
 async def stub(text: str, out: Path) -> TTSResult:
     text = " ".join(t for t in text.split() if not (t.startswith("<") or t.startswith("time=") or t == "/>"))
@@ -201,6 +238,8 @@ async def synthesize(text: str, out: Path, lang: str, voice_id: str | None, dry_
                      settings: dict | None = None) -> TTSResult:
     if dry_run:
         return await stub(text, out)
+    if config.get().tts_provider == "local_http":
+        return await local_http(text, out, lang, voice_id or None)
     if config.get().tts_provider == "chatterbox":
         return await chatterbox(text, out, lang, voice_id if voice_id and (paths.voices / voice_id).exists() else None, settings)
     return await elevenlabs(text, out, voice_id, settings, lang)

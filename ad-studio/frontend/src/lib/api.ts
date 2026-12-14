@@ -59,7 +59,8 @@ export interface Config {
   hooks_per_slot: number; image_steps: number; realism: boolean; realism_lora: string; realism_lora_strength: number;
   upscale_model: string; i2v_fast_lora: string; doc_i2v_ratio: number; presenter_chunk: number; identity_lock: boolean;
   lut_ads: string; lut_doc: string; negative_prompt: string; style_suffix: string;
-  tts_provider: "elevenlabs" | "chatterbox"; elevenlabs_api_key: string; elevenlabs_voice_id: string; elevenlabs_model: string;
+  tts_provider: "elevenlabs" | "chatterbox" | "local_http";
+  local_tts_url: string; local_tts_path: string; local_tts_body: string; local_tts_form: boolean; local_tts_voice: string; local_tts_max_chars: number; elevenlabs_api_key: string; elevenlabs_voice_id: string; elevenlabs_model: string;
   chatterbox_voice: string; whisper_model: string; video_encoder: "auto" | "h264_nvenc" | "libx264"; subtitle_font: string;
   subtitle_highlight: string; music_volume: number; end_card_seconds: number; brand_name: string; cta_default: string;
   ad_disclosure: string; ai_label: boolean; currency: string; tts_cost_per_1k_chars: number; gpu_watts: number;
@@ -123,6 +124,12 @@ export interface Topic { id: number; channel_id: number; title: string; angle: s
 export interface DoctorCheck { id: string; group: string; label: string; status: "ok" | "warn" | "fail" | "skip"; detail: string; fix: string }
 export interface SmokeResult { steps: { name: string; ok: boolean; seconds: number; detail: string }[]; video_url: string | null; image_url: string | null }
 
+export interface TTSEndpoint { path: string; form: boolean; query?: boolean; body: Record<string, unknown> }
+export interface TTSDiscovery {
+  url: string; reachable: boolean; source: "openapi" | "probe" | null; error?: string; tried?: string[];
+  endpoints: TTSEndpoint[]; suggested: TTSEndpoint | null; voices: { id: string; name: string }[];
+}
+
 export interface ProductMediaItem { id: number; product_id: number; kind: "image" | "video"; note: string; desc: string; url: string; position: number }
 export const STAGES = { lead: "Aday", contacted: "Ulaşıldı", sample_sent: "Örnek gönderildi", client: "Müşteri", lost: "Kaybedildi" } as const;
 export type Stage = keyof typeof STAGES;
@@ -158,6 +165,8 @@ export const api = {
   saveConfig: (patch: Partial<Config>) => req<Config>("PUT", "/api/config", patch),
   ollamaModels: () => req<{ name: string; size: number }[]>("GET", "/api/ollama/models"),
   voices: () => req<Voice[]>("GET", "/api/voices"),
+  ttsDiscover: (url: string) => req<TTSDiscovery>("POST", "/api/tts/local/discover", { url }),
+  ttsTry: (text?: string) => req<{ url: string; duration: number; words: number }>("POST", "/api/tts/try", text ? { text } : {}),
   uploadVoice: (f: File) => req("POST", "/api/voices/upload", file(f)),
   music: () => req<{ name: string; size: number }[]>("GET", "/api/music"),
   uploadMusic: (f: File) => req("POST", "/api/music", file(f)),

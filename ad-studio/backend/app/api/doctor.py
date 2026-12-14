@@ -180,6 +180,21 @@ async def check_comfy() -> list[Check]:
 
 async def check_tts() -> list[Check]:
     cfg = config.get()
+    if cfg.tts_provider == "local_http":
+        from ..providers import local_tts
+        label = f"Ses uygulaması ({cfg.local_tts_url})"
+        if not cfg.local_tts_path:
+            return [Check(id="tts", group="Ses", label=label, status="fail", detail="Uç nokta ayarlı değil",
+                          fix="Ayarlar → Seslendirme → Lokal uygulama → Algıla")]
+        try:
+            audio = await asyncio.wait_for(local_tts.synth_bytes("Merhaba.", cfg.local_tts_voice, "tr"), 120)
+            out = [Check(id="tts", group="Ses", label=label, status="ok", detail=f"{cfg.local_tts_path} · {len(audio) // 1024} KB deneme sesi")]
+        except Exception as e:
+            out = [Check(id="tts", group="Ses", label=label, status="fail", detail=str(e)[:160],
+                         fix="Uygulama açık mı? D:\\voicestudio'yu başlatın, sonra Ayarlar → Algıla")]
+        w = importlib.util.find_spec("faster_whisper") is not None
+        return out + [Check(id="whisper", group="Ses", label="faster-whisper (altyazı hizalama)", status="ok" if w else "warn",
+                            fix="" if w else "pip install faster-whisper (yoksa kelime zamanları tahmin edilir)")]
     if cfg.tts_provider == "chatterbox":
         ok = importlib.util.find_spec("chatterbox") is not None
         w = importlib.util.find_spec("faster_whisper") is not None
@@ -237,7 +252,14 @@ async def check_commercial() -> list[Check]:
     g = "Ticari kullanım"
     out = [Check(id="com_photos", group=g, label="Fotoğraf modu", status="ok",
                  detail="Ollama + TTS + FFmpeg; lisans açısından müşteri işine uygun")]
-    if cfg.tts_provider == "chatterbox":
+    if cfg.tts_provider == "local_http":
+        out.append(Check(id="com_tts", group=g, label="Ses: lokal ses uygulaması", status="warn",
+                         detail="Kullandığı ses modelinin lisansı bilinmiyor",
+                         fix="voicestudio'nun modelinin (XTTS: ticari değil; F5-TTS: CC-BY-NC; Chatterbox/Kokoro: ticari uygun) "
+                             "lisansını kontrol edin"))
+        out.append(Check(id="com_cost", group=g, label="Video başı maliyet", status="ok",
+                         detail="0 TL (yalnızca elektrik) — fotoğraf modu + lokal ses uygulaması"))
+    elif cfg.tts_provider == "chatterbox":
         out.append(Check(id="com_tts", group=g, label="Ses: Chatterbox (MIT)", status="ok"))
         out.append(Check(id="com_cost", group=g, label="Video başı maliyet", status="ok",
                          detail="0 TL (yalnızca elektrik) — fotoğraf modu + lokal ses"))

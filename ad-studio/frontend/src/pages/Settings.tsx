@@ -3,7 +3,7 @@ import { BrainCircuit, CheckCircle2, Coins, Image, KeyRound, Mic, Music2, Palett
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button, Field, PageHeader, Segmented, Toggle } from "@/components/ui";
-import { api, type Config } from "@/lib/api";
+import { api, type Config, type TTSDiscovery, type TTSEndpoint } from "@/lib/api";
 import { gb } from "@/lib/utils";
 
 function Section({ icon, title, desc, children, status }: { icon: ReactNode; title: string; desc: string; children: ReactNode; status?: ReactNode }) {
@@ -49,10 +49,36 @@ export default function SettingsPage() {
     onSuccess: (r) => { qc.setQueryData(["config"], r); toast.success("Ayarlar kaydedildi"); qc.invalidateQueries({ queryKey: ["health"] }); qc.invalidateQueries({ queryKey: ["voices"] }); qc.invalidateQueries({ queryKey: ["ollama-models"] }); },
     onError: (e: Error) => toast.error(e.message),
   });
+  const [disc, setDisc] = useState<TTSDiscovery | null>(null);
+  const [tryUrl, setTryUrl] = useState<string | null>(null);
+  const epPatch = (e: TTSEndpoint): Partial<Config> => ({ tts_provider: "local_http", local_tts_path: e.path, local_tts_form: !!(e.form || e.query), local_tts_body: JSON.stringify(e.query ? { ...e.body, __query: true } : e.body) });
+  const discover = useMutation({
+    mutationFn: () => api.ttsDiscover(c!.local_tts_url),
+    onSuccess: (d) => {
+      setDisc(d);
+      if (!d.reachable) { toast.error(d.error ?? "Ses uygulamasına ulaşılamadı"); return; }
+      if (d.suggested) { setC({ ...c!, ...epPatch(d.suggested), local_tts_voice: c!.local_tts_voice || d.voices[0]?.id || "" }); toast.success(`Bulundu: ${d.suggested.path}`, { description: "Kaydet'e basın" }); }
+      else toast.warning("Uygulamaya ulaşıldı ama ses üreten uç nokta bulunamadı", { description: "Aşağıdan seçin veya /docs içeriğini paylaşın" });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const tryVoice = useMutation({
+    mutationFn: async () => { await api.saveConfig(c!); return api.ttsTry(); },
+    onSuccess: (r) => { setTryUrl(r.url); toast.success(`${r.duration.toFixed(1)} sn · ${r.words} kelime hizalandı`); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const freeProfile = async () => {
+    try {
+      const d = await api.ttsDiscover(c!.local_tts_url);
+      setDisc(d);
+      profile.mutate(d.suggested ? { ...epPatch(d.suggested), local_tts_voice: c!.local_tts_voice || d.voices[0]?.id || "", image_workflow: "sdxl_t2i" }
+        : { tts_provider: "chatterbox", image_workflow: "sdxl_t2i" });
+    } catch { profile.mutate({ tts_provider: "chatterbox", image_workflow: "sdxl_t2i" }); }
+  };
   const profile = useMutation({
     mutationFn: (p: Partial<Config>) => api.saveConfig({ ...c!, ...p }),
     onSuccess: (r, p) => { setC(r); qc.setQueryData(["config"], r); qc.invalidateQueries({ queryKey: ["health"] }); qc.invalidateQueries({ queryKey: ["voices"] });
-      toast.success(p.tts_provider === "chatterbox" ? "Ücretsiz profil: Chatterbox ses + SDXL görsel" : "ElevenLabs profili"); },
+      toast.success(p.tts_provider === "local_http" ? "Ücretsiz profil: lokal ses uygulaması + SDXL görsel" : p.tts_provider === "chatterbox" ? "Ücretsiz profil: Chatterbox ses + SDXL görsel" : "ElevenLabs profili"); },
     onError: (e: Error) => toast.error(e.message),
   });
   const up = (fn: (f: File) => Promise<unknown>, keys: string[]) => (f: File) =>
@@ -73,7 +99,7 @@ export default function SettingsPage() {
         </>} />
       <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">
         <div className="min-w-0 flex-1"><b>Ücretsiz profil:</b> fotoğraf modu + Ollama + lokal ses (Chatterbox) + FFmpeg → video başı maliyet 0 TL, lisans açısından müşteri işine uygun.</div>
-        <Button loading={profile.isPending} onClick={() => profile.mutate({ tts_provider: "chatterbox", image_workflow: "sdxl_t2i" })}>Ücretsiz profili uygula</Button>
+        <Button loading={profile.isPending} onClick={freeProfile}>Ücretsiz profili uygula</Button>
         <Button loading={profile.isPending} onClick={() => profile.mutate({ tts_provider: "elevenlabs" })}>ElevenLabs'a dön</Button>
       </div>
       {c.dry_run && <div className="mb-6 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm">DEMO modu açık (<code>ADF_DRY_RUN=1</code>). Gerçek üretim için .env içinde kapatıp sunucuyu yeniden başlat.</div>}
@@ -112,8 +138,29 @@ export default function SettingsPage() {
 
         <Section icon={<Mic className="h-5 w-5" />} title="Seslendirme" desc="ElevenLabs (bulut, en kaliteli) veya Chatterbox (tamamen lokal, MIT lisanslı)."
           status={h && <Status ok={h.tts.ok} text={h.tts.ok ? (h.tts.limit ? `${(h.tts.limit - (h.tts.used ?? 0)).toLocaleString("tr-TR")} karakter kaldı` : h.tts.provider ?? "Hazır") : h.tts.error ?? "Hata"} />}>
-          <div className="mb-4"><Segmented value={c.tts_provider} onChange={(v) => setC({ ...c, tts_provider: v })} options={[{ id: "elevenlabs", label: "ElevenLabs" }, { id: "chatterbox", label: "Lokal (Chatterbox)" }]} /></div>
-          {c.tts_provider === "elevenlabs" ? (
+          <div className="mb-4"><Segmented value={c.tts_provider} onChange={(v) => setC({ ...c, tts_provider: v })} options={[{ id: "elevenlabs", label: "ElevenLabs" }, { id: "local_http", label: "Lokal uygulama (voicestudio)" }, { id: "chatterbox", label: "Lokal (Chatterbox)" }]} /></div>
+          {c.tts_provider === "local_http" ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Uygulama adresi" hint="D:\voicestudio açıkken arayüzü http://127.0.0.1:8010/studio">
+                <div className="flex gap-2"><input className="input font-mono text-xs" value={c.local_tts_url} onChange={set("local_tts_url")} />
+                  <Button loading={discover.isPending} onClick={() => discover.mutate()}>Algıla</Button></div></Field>
+              <Field label="Ses">{(disc?.voices.length ?? 0) > 0
+                ? <select className="input" value={c.local_tts_voice} onChange={set("local_tts_voice")}><option value="">Varsayılan</option>{disc!.voices.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select>
+                : <input className="input" value={c.local_tts_voice} onChange={set("local_tts_voice")} placeholder="Uygulamadaki ses adı (boş = varsayılan)" />}</Field>
+              <Field label="Uç nokta">{(disc?.endpoints.length ?? 0) > 1
+                ? <select className="input font-mono text-xs" value={c.local_tts_path} onChange={(e) => { const ep = disc!.endpoints.find((x) => x.path === e.target.value); if (ep) setC({ ...c, ...epPatch(ep) }); }}>
+                    {disc!.endpoints.map((x) => <option key={x.path}>{x.path}</option>)}</select>
+                : <input className="input font-mono text-xs" value={c.local_tts_path} onChange={set("local_tts_path")} placeholder="/tts" />}</Field>
+              <Field label="Whisper modeli (altyazı senkronu)"><select className="input" value={c.whisper_model} onChange={set("whisper_model")}>{["small", "medium", "large-v3", "turbo"].map((m) => <option key={m}>{m}</option>)}</select></Field>
+              <Field label="İstek gövdesi (JSON)" hint="{{text}} {{voice}} {{lang}} yer tutucuları" className="sm:col-span-2">
+                <textarea className="input min-h-[70px] font-mono text-xs" value={c.local_tts_body} onChange={set("local_tts_body")} /></Field>
+              <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+                <Button loading={tryVoice.isPending} onClick={() => tryVoice.mutate()}>Deneme cümlesi seslendir</Button>
+                {tryUrl && <audio controls src={tryUrl} className="h-9" />}
+              </div>
+              {disc?.tried && !disc.suggested && <div className="text-xs text-muted sm:col-span-2">Denenenler: {disc.tried.join(" · ")}</div>}
+            </div>
+          ) : c.tts_provider === "elevenlabs" ? (
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="API anahtarı" className="sm:col-span-2"><div className="relative"><KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
                 <input type="password" className="input pl-9 font-mono text-xs" value={c.elevenlabs_api_key} onChange={set("elevenlabs_api_key")} placeholder="sk_..." /></div></Field>

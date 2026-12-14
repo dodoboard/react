@@ -5,7 +5,8 @@ Sistem Durumu → **Ticari kullanım** grubu aşağıdakilerin çoğunu otomatik
 
 ## Sıfır maliyetli kurulum
 Ayarlar → **Ücretsiz profili uygula**: lokal ses (Chatterbox) + SDXL; Stüdyo'da **İşletmenin fotoğrafları**.
-1. `pip install -r backend/requirements-local-tts.txt` (Chatterbox + faster-whisper, bir kez).
+1. Ses: `D:\voicestudio` açıkken Ayarlar → Seslendirme → **Lokal uygulama → Algıla**. Uygulama yoksa `pip install -r backend/requirements-local-tts.txt` (Chatterbox). Her iki durumda altyazı senkronu için `pip install faster-whisper`.
+   voicestudio'nun kullandığı ses modelinin lisansına bak: XTTS-v2 ve F5-TTS ağırlıkları ticari değil; Chatterbox, Kokoro ticari kullanıma uygun.
 2. Ayarlar → Seslendirme → kendi sesini 15-20 sn sessiz odada kaydedip **Referans ses yükle**.
 3. İlk videoda Türkçe telaffuzu dinle. Yetersizse yalnızca o müşteri için ElevenLabs ücretli plana geç (paket fiyatı bunu karşılar).
 Sistem Durumu → Ticari kullanım → **Video başı maliyet: 0 TL** görünmeli.

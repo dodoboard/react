@@ -229,7 +229,7 @@ export default function Studio() {
                   {f.media_source === "ai" && <FormatPicker format={f.format} avatar={f.avatar} onChange={(format, avatar) => setF({ ...f, format, avatar })} />}
                   {f.media_source === "ai" && <I2VPicker value={f.i2v_mode} onChange={(v) => setF({ ...f, i2v_mode: v })} />}
                   <div>
-                    <span className="label">Ses ({cfg?.tts_provider === "chatterbox" ? "Lokal Chatterbox" : "ElevenLabs"})</span>
+                    <span className="label">Ses ({cfg?.tts_provider === "chatterbox" ? "Lokal Chatterbox" : cfg?.tts_provider === "local_http" ? "Ses uygulaması" : "ElevenLabs"})</span>
                     <div className="grid max-h-64 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
                       <button onClick={() => setF({ ...f, voice_id: "" })} className={cn("rounded-xl border p-3 text-left text-sm", !f.voice_id ? "border-brand bg-brand/10" : "border-line bg-elev/30")}>Varsayılan ses (Ayarlar)</button>
                       {voices?.map((v) => (

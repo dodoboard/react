@@ -2,10 +2,14 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
+import time
 from pathlib import Path
+
+import httpx
 
 from fastapi import APIRouter, HTTPException, Request, UploadFile
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 
 from ..config import WORKFLOWS_DIR, boot, config, paths
 from ..events import broker
@@ -62,6 +66,13 @@ async def _comfy() -> dict:
 
 
 async def _tts() -> dict:
+    if config.get().tts_provider == "local_http":
+        cfg = config.get()
+        async with httpx.AsyncClient(timeout=3, trust_env=False) as c:
+            await c.get(cfg.local_tts_url)
+        if not cfg.local_tts_path:
+            raise RuntimeError("Uç nokta yok: Algıla")
+        return {"provider": f"Ses uygulaması · {cfg.local_tts_path}"}
     if config.get().tts_provider == "chatterbox":
         ok = importlib.util.find_spec("chatterbox") is not None
         if not ok:
@@ -95,12 +106,41 @@ async def ollama_models() -> list[dict]:
 async def voices() -> list[dict]:
     local = [{"id": f.name, "name": f.stem, "preview_url": None,"category": "local"}
              for f in sorted(paths.voices.iterdir()) if f.suffix.lower() in AUDIO]
+    if config.get().tts_provider == "local_http" and not boot.dry_run:
+        from ..providers import local_tts
+        return [v | {"preview_url": None, "category": "app"} for v in await local_tts.list_voices()]
     if config.get().tts_provider == "chatterbox" or boot.dry_run:
         return local
     try:
         return await tts.elevenlabs_voices()
     except Exception as e:
         raise HTTPException(502, f"ElevenLabs: {e}") from e
+
+
+class DiscoverIn(BaseModel):
+    url: str = ""
+
+
+@router.post("/tts/local/discover")
+async def tts_local_discover(body: DiscoverIn) -> dict:
+    from ..providers import local_tts
+    return await local_tts.discover(body.url or None)
+
+
+class TTSTryIn(BaseModel):
+    text: str = "Merhaba, bu bir seslendirme denemesidir."
+
+
+@router.post("/tts/try")
+async def tts_try(body: TTSTryIn) -> dict:
+    d = paths.media / "tts_try"
+    d.mkdir(parents=True, exist_ok=True)
+    out = d / f"try_{int(time.time())}.mp3"
+    try:
+        r = await tts.synthesize(body.text, out, "tr", None, boot.dry_run)
+    except Exception as e:
+        raise HTTPException(502, str(e)[:300]) from e
+    return {"url": paths.url(r.audio), "duration": r.duration, "words": len(r.words)}
 
 
 @router.post("/voices/upload")

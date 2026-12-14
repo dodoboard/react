@@ -53,12 +53,19 @@ class RuntimeConfig(BaseModel):
     negative_prompt: str = "text, watermark, logo, blurry, deformed hands, extra fingers, low quality, jpeg artifacts"
     style_suffix: str = "cinematic commercial product photography, soft studio lighting, shallow depth of field, ultra detailed, 9:16 vertical composition"
     # Voice
-    tts_provider: Literal["elevenlabs", "chatterbox"] = "elevenlabs"
+    tts_provider: Literal["elevenlabs", "chatterbox", "local_http"] = "elevenlabs"
     elevenlabs_api_key: str = ""
     elevenlabs_voice_id: str = "EXAVITQu4vr4xnSDxMaL"
     elevenlabs_model: str = "eleven_multilingual_v2"
     chatterbox_voice: str = ""  # reference wav name in data/voices
     whisper_model: str = "small"
+    # TTS app already running on this machine (e.g. D:/voicestudio); filled by Ayarlar → Algıla
+    local_tts_url: str = "http://127.0.0.1:8010"
+    local_tts_path: str = ""
+    local_tts_body: str = ""  # JSON template with {{text}} {{voice}} {{lang}}
+    local_tts_form: bool = False
+    local_tts_voice: str = ""
+    local_tts_max_chars: int = 400
     # Composition
     video_encoder: Literal["auto", "h264_nvenc", "libx264"] = "auto"
     subtitle_font: str = "Montserrat"
