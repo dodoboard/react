@@ -33,3 +33,14 @@ def test_commercial_checks(monkeypatch):
     checks = asyncio.run(doctor.check_commercial())
     assert _status(checks, "com_tts") == "ok"
     assert _status(checks, "com_ai") == "ok", next(c for c in checks if c.id == "com_ai").detail
+
+
+def test_free_profile_cost(monkeypatch):
+    cfg = config.get()
+    monkeypatch.setattr(cfg, "tts_provider", "chatterbox")
+    monkeypatch.setattr(cfg, "image_workflow", "sdxl_t2i")
+    monkeypatch.setattr(cfg, "kontext_workflow", "none")
+    checks = asyncio.run(doctor.check_commercial())
+    assert _status(checks, "com_tts") == "ok"
+    assert next(c for c in checks if c.id == "com_cost").detail.startswith("0 TL")
+    assert _status(checks, "com_ai") == "ok"

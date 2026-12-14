@@ -49,6 +49,12 @@ export default function SettingsPage() {
     onSuccess: (r) => { qc.setQueryData(["config"], r); toast.success("Ayarlar kaydedildi"); qc.invalidateQueries({ queryKey: ["health"] }); qc.invalidateQueries({ queryKey: ["voices"] }); qc.invalidateQueries({ queryKey: ["ollama-models"] }); },
     onError: (e: Error) => toast.error(e.message),
   });
+  const profile = useMutation({
+    mutationFn: (p: Partial<Config>) => api.saveConfig({ ...c!, ...p }),
+    onSuccess: (r, p) => { setC(r); qc.setQueryData(["config"], r); qc.invalidateQueries({ queryKey: ["health"] }); qc.invalidateQueries({ queryKey: ["voices"] });
+      toast.success(p.tts_provider === "chatterbox" ? "Ücretsiz profil: Chatterbox ses + SDXL görsel" : "ElevenLabs profili"); },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const up = (fn: (f: File) => Promise<unknown>, keys: string[]) => (f: File) =>
     fn(f).then(() => { toast.success(`${f.name} yüklendi`); keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] })); }).catch((e: Error) => toast.error(e.message));
   const ytSync = useMutation({ mutationFn: api.ytSync, onSuccess: (r) => { toast.success(`${r.rows} gün/video satırı güncellendi`); qc.invalidateQueries({ queryKey: ["summary"] }); }, onError: (e: Error) => toast.error(e.message) });
@@ -65,6 +71,11 @@ export default function SettingsPage() {
           <Button icon={<RefreshCw className={isFetching ? "h-4 w-4 animate-spin" : "h-4 w-4"} />} onClick={() => recheck()}>Bağlantıları test et</Button>
           <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>Kaydet</Button>
         </>} />
+      <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm">
+        <div className="min-w-0 flex-1"><b>Ücretsiz profil:</b> fotoğraf modu + Ollama + lokal ses (Chatterbox) + FFmpeg → video başı maliyet 0 TL, lisans açısından müşteri işine uygun.</div>
+        <Button loading={profile.isPending} onClick={() => profile.mutate({ tts_provider: "chatterbox", image_workflow: "sdxl_t2i" })}>Ücretsiz profili uygula</Button>
+        <Button loading={profile.isPending} onClick={() => profile.mutate({ tts_provider: "elevenlabs" })}>ElevenLabs'a dön</Button>
+      </div>
       {c.dry_run && <div className="mb-6 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm">DEMO modu açık (<code>ADF_DRY_RUN=1</code>). Gerçek üretim için .env içinde kapatıp sunucuyu yeniden başlat.</div>}
 
       <div className="grid gap-6 xl:grid-cols-2">
@@ -113,7 +124,7 @@ export default function SettingsPage() {
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Referans ses (klonlama)" hint="5-15 sn temiz kayıt yükle. Boşsa varsayılan ses.">
+              <Field label="Referans ses (klonlama)" hint="Kendi sesinizi 15-20 sn, sessiz odada, düz tonda kaydedip yükleyin. Başkasının sesini izinsiz kullanmayın.">
                 <select className="input" value={c.chatterbox_voice} onChange={set("chatterbox_voice")}><option value="">Varsayılan</option>{voices?.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></Field>
               <Field label="Whisper modeli (altyazı senkronu)"><select className="input" value={c.whisper_model} onChange={set("whisper_model")}>{["small", "medium", "large-v3", "turbo"].map((m) => <option key={m}>{m}</option>)}</select></Field>
               <div className="sm:col-span-2"><Upload1 accept="audio/*" label="Referans ses yükle" onFile={up(api.uploadVoice, ["voices"])} /></div>

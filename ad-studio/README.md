@@ -46,6 +46,7 @@ python scripts\setup_models.py --comfy D:\ComfyUI_windows_portable\ComfyUI --onl
 ## v6 — Gerçek fotoğraftan reklam (yerel işletme hizmeti, ComfyUI gerekmez)
 
 İşletmenin kendi fotoğraf/videolarından reklam: **Ollama + ElevenLabs + FFmpeg** yeter, ComfyUI kapalıyken de çalışır.
+Tamamen ücretsiz: Ayarlar → **Ücretsiz profili uygula** (lokal Chatterbox ses; `pip install -r backend/requirements-local-tts.txt`) → video başı maliyet 0 TL.
 
 1. `ollama pull gemma3:12b` (görsel betimleme; Ayarlar → `vision_model`). Yoksa dosya adı + not kullanılır.
 2. Stüdyo → ürünü seç → adım 3 **Görüntü kaynağı: İşletmenin fotoğrafları** → açılan **medya kütüphanesi**ne 4–12 fotoğraf / kısa video sürükle; istersen her birine not yaz ("vitrin", "fıstıklı cheesecake 180 TL").

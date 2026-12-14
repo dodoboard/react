@@ -3,6 +3,22 @@
 Kısa cevap: **Evet, gelir elde edebilirsin.** Müşteri işinde **fotoğraf modu** (Ollama + ElevenLabs ücretli plan + FFmpeg) lisans açısından temiz yoldur.
 Sistem Durumu → **Ticari kullanım** grubu aşağıdakilerin çoğunu otomatik denetler.
 
+## Sıfır maliyetli kurulum
+Ayarlar → **Ücretsiz profili uygula**: lokal ses (Chatterbox) + SDXL; Stüdyo'da **İşletmenin fotoğrafları**.
+1. `pip install -r backend/requirements-local-tts.txt` (Chatterbox + faster-whisper, bir kez).
+2. Ayarlar → Seslendirme → kendi sesini 15-20 sn sessiz odada kaydedip **Referans ses yükle**.
+3. İlk videoda Türkçe telaffuzu dinle. Yetersizse yalnızca o müşteri için ElevenLabs ücretli plana geç (paket fiyatı bunu karşılar).
+Sistem Durumu → Ticari kullanım → **Video başı maliyet: 0 TL** görünmeli.
+
+## Firma kurmanın gerçek sabit giderleri
+| Kalem | Not |
+|---|---|
+| Vergi kaydı (şahıs şirketi / serbest meslek) | Açılış masrafı + aylık muhasebeci ücreti; muhasebeciden teklif al |
+| Elektrik | RTX 5080 tam yükte ≈ 0,5 kWh/saat; reklam başı birkaç dakika |
+| Telefon + internet | Zaten var |
+| Opsiyonel: ElevenLabs ücretli plan | Sadece lokal ses yetmezse |
+İlk müşterinin aylık paketi (3.000 TL+) bu giderleri karşılar.
+
 ## Lisanslar
 | Bileşen | Ticari kullanım |
 |---|---|

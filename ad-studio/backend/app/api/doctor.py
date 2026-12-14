@@ -31,6 +31,7 @@ NODE_PACKS = [
 
 
 # Weights whose license forbids commercial use (FLUX.1 [dev] Non-Commercial License covers dev + Kontext dev).
+AD_CHARS = 600  # typical 20-30 s ad voiceover incl. retries
 NONCOMMERCIAL = re.compile(r"flux1-dev|flux1-kontext-dev", re.I)
 
 
@@ -238,13 +239,21 @@ async def check_commercial() -> list[Check]:
                  detail="Ollama + TTS + FFmpeg; lisans açısından müşteri işine uygun")]
     if cfg.tts_provider == "chatterbox":
         out.append(Check(id="com_tts", group=g, label="Ses: Chatterbox (MIT)", status="ok"))
+        out.append(Check(id="com_cost", group=g, label="Video başı maliyet", status="ok",
+                         detail="0 TL (yalnızca elektrik) — fotoğraf modu + lokal ses"))
     elif cfg.elevenlabs_api_key:
         try:
-            tier = str((await asyncio.wait_for(tts.elevenlabs_quota(), 10)).get("tier") or "").lower()
+            q = await asyncio.wait_for(tts.elevenlabs_quota(), 10)
+            tier = str(q.get("tier") or "").lower()
             free = tier in ("", "free")
             out.append(Check(id="com_tts", group=g, label="Ses: ElevenLabs planı", status="fail" if free else "ok",
                              detail=tier or "bilinmiyor",
-                             fix="Ücretsiz planda ticari kullanım hakkı yok; Starter veya üstüne geçin" if free else ""))
+                             fix="Ücretsiz planda ticari kullanım hakkı yok; Starter veya üstüne geçin "
+                                 "ya da Ayarlar → Ücretsiz profil (lokal ses)" if free else ""))
+            left = max(0, int(q.get("limit") or 0) - int(q.get("used") or 0))
+            out.append(Check(id="com_cost", group=g, label="Video başı maliyet", status="ok",
+                             detail=f"ElevenLabs planı · bu dönem ≈ {left // AD_CHARS} reklam sesi kaldı (~{AD_CHARS} karakter/reklam)",
+                             fix="Sıfır maliyet için Ayarlar → Ücretsiz profil"))
         except Exception as e:
             out.append(Check(id="com_tts", group=g, label="Ses: ElevenLabs planı", status="warn", detail=str(e)[:120]))
     nc = noncommercial_workflows()
